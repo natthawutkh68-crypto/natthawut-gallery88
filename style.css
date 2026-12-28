@@ -33,7 +33,7 @@ body {
   width: 100%;
 }
 
-/* Navbar (เอา backdrop-filter ออกเพื่อไม่ให้กระตุกบนมือถือตอนเลื่อน 700 รูป) */
+/* Navbar */
 .navbar {
   position: sticky;
   top: 0;
@@ -96,6 +96,20 @@ body {
   font-size: 0.9rem;
   color: var(--text-sub);
   font-weight: 400;
+}
+
+/* แถบแนะนำสำหรับผู้ใช้ iPhone / iPad (ถัดลงมาจากชื่องาน) */
+.ios-hint-bar {
+  display: inline-block;
+  margin: 12px auto 0;
+  padding: 8px 16px;
+  max-width: 92%;
+  background: var(--pink-tint);
+  color: var(--pink-deep);
+  border: 1px solid var(--pink-pastel);
+  border-radius: 12px;
+  font-size: 0.82rem;
+  line-height: 1.5;
 }
 
 .hero-actions {
@@ -167,7 +181,7 @@ main {
   display: block;
 }
 
-/* Floating Quick Download Button (ไม่มี blur เพื่อความลื่น 60fps) */
+/* Floating Quick Download Button */
 .quick-dl-btn {
   position: absolute;
   bottom: 8px;
@@ -206,7 +220,7 @@ main {
   to { background-position-x: -200%; }
 }
 
-/* Lightbox + ระบบเลื่อนซ้ายขวา */
+/* Lightbox */
 .lightbox {
   position: fixed;
   inset: 0;
@@ -377,13 +391,13 @@ main {
 
 .footer-credit {
   text-align: right;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   color: var(--text-sub);
 }
 
 .footer-credit strong {
   color: var(--pink-deep);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 @media (max-width: 640px) {
@@ -452,6 +466,8 @@ main {
   background: var(--bg-surface);
   width: 100%;
   max-width: 440px;
+  max-height: 90vh;
+  overflow-y: auto;
   padding: 32px 26px;
   border-radius: 20px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
@@ -503,6 +519,25 @@ main {
   box-shadow: 0 0 0 3px rgba(226, 133, 156, 0.15);
 }
 
+.admin-brand-row {
+  display: flex;
+  gap: 8px;
+}
+
+.admin-brand-row input:first-child {
+  flex: 2;
+}
+
+.admin-brand-row input:last-child {
+  flex: 1;
+}
+
+.admin-divider {
+  border: none;
+  border-top: 1px solid var(--border-soft);
+  margin: 22px 0 18px;
+}
+
 .admin-error {
   color: #D93025;
   font-size: 0.82rem;
@@ -510,11 +545,17 @@ main {
   margin-bottom: 12px;
 }
 
-.admin-btn-primary {
+.admin-success {
+  color: #16a34a;
+  font-size: 0.82rem;
+  margin-top: 8px;
+  text-align: center;
+}
+
+.admin-btn-primary,
+.admin-btn-secondary {
   width: 100%;
   padding: 12px;
-  background: var(--text-main);
-  color: #FFF;
   border: none;
   border-radius: 100px;
   font-size: 0.92rem;
@@ -522,7 +563,18 @@ main {
   font-family: inherit;
   cursor: pointer;
 }
+
+.admin-btn-primary {
+  background: var(--text-main);
+  color: #FFF;
+}
 .admin-btn-primary:hover { background: var(--pink-deep); }
+
+.admin-btn-secondary {
+  background: var(--pink-deep);
+  color: #FFF;
+}
+.admin-btn-secondary:hover { opacity: 0.9; }
 
 .admin-result {
   margin-top: 18px;

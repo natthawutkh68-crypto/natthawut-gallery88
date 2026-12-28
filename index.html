@@ -14,7 +14,7 @@
 
   <nav class="navbar">
     <div class="container nav-inner">
-      <a href="#" class="brand">NATTHAWUT<span>.KH</span></a>
+      <a href="#" class="brand" id="navBrand">NATTHAWUT<span>.KH</span></a>
       <div class="nav-actions">
         <button id="openExternalBtn" class="btn-external-trigger" title="เปิดในเบราว์เซอร์อื่น">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -40,6 +40,9 @@
       <p class="hero-tag">CLIENT GALLERY COLLECTION</p>
       <h1 class="hero-title">GALLERY</h1>
       <p class="hero-subtitle" id="photoCounter">กำลังเชื่อมต่ออัลบั้มภาพ...</p>
+      <p id="iosHintBar" class="ios-hint-bar hidden">
+        📱 <strong>ผู้ใช้ iPhone/iPad:</strong> แตะปุ่ม <b>"โหลด"</b> แล้วเลือก <b>"บันทึกรูปภาพ" (Save Image)</b> หรือแตะค้างที่รูปเพื่อบันทึกได้ทันที
+      </p>
       <div class="hero-actions">
         <a id="driveFallbackBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-drive-backup hidden">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -117,13 +120,13 @@
       <div id="adminLoginSection">
         <p class="admin-tag">ADMIN ACCESS</p>
         <h2>เข้าสู่ระบบจัดการอัลบั้ม</h2>
-        <p class="admin-desc">กรุณาใส่รหัสผ่านเพื่อเปลี่ยนโฟลเดอร์หรือสร้างลิงก์งานใหม่</p>
+        <p class="admin-desc">กรุณาใส่รหัสผ่านเพื่อเปลี่ยนโฟลเดอร์หรือแก้ไขข้อมูลเว็บ</p>
         <input type="password" id="adminPassInput" placeholder="ใส่รหัสผ่าน...">
         <p id="adminPassError" class="admin-error hidden">รหัสผ่านไม่ถูกต้องครับ</p>
         <button id="adminLoginBtn" class="admin-btn-primary">ยืนยันรหัสผ่าน</button>
       </div>
 
-      <!-- ขั้นตอนที่ 2: สร้างลิงก์สั้น -->
+      <!-- ขั้นตอนที่ 2: สร้างลิงก์สั้น + แก้ไขชื่อ 2 จุด -->
       <div id="adminPanelSection" class="hidden">
         <p class="admin-tag">SHORT LINK GENERATOR</p>
         <h2>สร้างลิงก์สั้นงานใหม่</h2>
@@ -148,6 +151,23 @@
             <a id="goResultBtn" href="#" class="admin-btn-open">เปิดอัลบั้มนี้</a>
           </div>
         </div>
+
+        <hr class="admin-divider">
+
+        <p class="admin-tag">SITE BRANDING</p>
+        <h3 style="font-size: 1.05rem; margin-bottom: 10px;">แก้ไขชื่อแบรนด์และช่างภาพ</h3>
+
+        <label for="brandMainInput">จุดที่ 1: ชื่อบนหัวเว็บ (เช่น NATTHAWUT.KH)</label>
+        <div class="admin-brand-row">
+          <input type="text" id="brandMainInput" placeholder="NATTHAWUT">
+          <input type="text" id="brandSubInput" placeholder=".KH">
+        </div>
+
+        <label for="photographerInput">จุดที่ 2: ชื่อช่างภาพ (แสดงด้านล่างสุด)</label>
+        <input type="text" id="photographerInput" placeholder="เช่น NATTHAWUT PHOTO">
+
+        <button id="saveBrandingBtn" type="button" class="admin-btn-secondary">บันทึกชื่อทั้ง 2 จุด</button>
+        <p id="brandingSavedMsg" class="admin-success hidden">บันทึกชื่อเรียบร้อยแล้วครับ</p>
       </div>
     </div>
   </div>
@@ -155,11 +175,11 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <span class="footer-logo">NATTHAWUT PHOTO</span>
+        <span class="footer-logo" id="footerLogo">NATTHAWUT PHOTO</span>
         <p class="footer-desc">เปิดดูและดาวน์โหลดไฟล์ภาพต้นฉบับได้ทันที</p>
       </div>
       <div class="footer-credit">
-        <p>Developed by <strong>NATTHAWUT PHOTO</strong></p>
+        <p>Camera By : <strong id="footerPhotographer">NATTHAWUT PHOTO</strong></p>
       </div>
     </div>
   </footer>

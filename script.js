@@ -1,5 +1,10 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbwUWJ3A9oDoNqEWUhnsBslP3_FZG0E1fDQjbnnoLJsmIjPtwFI1kUvYhJXgZolNXSb3wQ/exec';
 
+// ===== ค่าเริ่มต้นของชื่อแบรนด์และช่างภาพ (แก้ตรงนี้ได้โดยตรง) =====
+const DEFAULT_BRAND_MAIN = 'NATTHAWUT';
+const DEFAULT_BRAND_SUB = '.KH';
+const DEFAULT_PHOTOGRAPHER = 'NATTHAWUT PHOTO';
+
 const urlParams = new URLSearchParams(window.location.search);
 const currentJobSlug = urlParams.get('job') || '';
 const currentAlbumId = urlParams.get('album') || '';
@@ -23,7 +28,35 @@ const sentinel = document.createElement('div');
 sentinel.id = 'loadMoreSentinel';
 sentinel.style.cssText = 'width: 100%; height: 64px; display: flex; justify-content: center; align-items: center; color: #7E7175; font-size: 0.86rem;';
 
+/* ================= จัดการชื่อแบรนด์ & ชื่อช่างภาพ (2 จุด) ================= */
+function applyBranding() {
+  const brandMain = localStorage.getItem('gallery_brand_main') || DEFAULT_BRAND_MAIN;
+  const brandSub = localStorage.getItem('gallery_brand_sub') !== null
+    ? localStorage.getItem('gallery_brand_sub')
+    : DEFAULT_BRAND_SUB;
+  const photographer = localStorage.getItem('gallery_photographer') || DEFAULT_PHOTOGRAPHER;
+
+  const navBrandEl = document.getElementById('navBrand');
+  const footerLogoEl = document.getElementById('footerLogo');
+  const footerPhotographerEl = document.getElementById('footerPhotographer');
+
+  if (navBrandEl) {
+    navBrandEl.textContent = brandMain;
+    if (brandSub) {
+      const span = document.createElement('span');
+      span.textContent = brandSub;
+      navBrandEl.appendChild(span);
+    }
+  }
+  if (footerLogoEl) footerLogoEl.textContent = photographer;
+  if (footerPhotographerEl) footerPhotographerEl.textContent = photographer;
+}
+
 window.addEventListener('DOMContentLoaded', () => {
+  applyBranding();
+  if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+    document.getElementById('iosHintBar')?.classList.remove('hidden');
+  }
   fetchPhotos();
 });
 
@@ -99,12 +132,13 @@ async function fetchPhotos() {
 
 function applyAlbumData(data) {
   allPhotos = data.photos || [];
+  const brandMain = localStorage.getItem('gallery_brand_main') || DEFAULT_BRAND_MAIN;
   if (customTitle) {
     heroTitleEl.innerText = customTitle;
-    document.title = `${customTitle} — NATTHAWUT Gallery`;
+    document.title = `${customTitle} — ${brandMain} Gallery`;
   } else if (data.albumName) {
     heroTitleEl.innerText = data.albumName;
-    document.title = `${data.albumName} — NATTHAWUT Gallery`;
+    document.title = `${data.albumName} — ${brandMain} Gallery`;
   }
 
   if (data.driveUrl) {
@@ -238,43 +272,54 @@ async function directDownload(fileId, fileName, btnElement) {
   const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
   const safeName = fileName || 'photo.jpg';
 
-  btnElement.innerHTML = `<span>กำลังโหลด...</span>`;
+  btnElement.innerHTML = `<span>กำลังเตรียมรูป...</span>`;
   btnElement.disabled = true;
 
   try {
     const res = await fetch(`${API_URL}?action=getBase64&id=${fileId}`);
     const data = await res.json();
 
-    if (data.base64) {
-      const blob = base64ToBlob(data.base64);
-      const file = new File([blob], safeName, { type: blob.type || 'image/jpeg' });
+    if (!data.base64) {
+      throw new Error('No base64 data');
+    }
 
-      // บน iPhone / iPad เปิด Share Sheet เพื่อให้กด "บันทึกรูปภาพ (Save Image)" เข้าเครื่องได้เลย
-      if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) {
+    const blob = base64ToBlob(data.base64);
+    const file = new File([blob], safeName, { type: blob.type || 'image/jpeg' });
+
+    if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
         await navigator.share({
           files: [file],
           title: safeName
         });
         return;
-      }
+      } catch (shareErr) {
+        if (shareErr.name === 'AbortError') return;
 
-      // บน Android / คอมพิวเตอร์ ดาวน์โหลดตรง
-      const blobUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = safeName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 3000);
-    } else {
-      alert('ไม่สามารถดาวน์โหลดไฟล์นี้ได้ กรุณาลองกดเปิดผ่านลิงก์ Google Drive สำรองด้านบนครับ');
+        const blobUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = safeName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+        return;
+      }
     }
+
+    const blobUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = safeName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 3000);
   } catch (err) {
     if (err.name !== 'AbortError') {
       console.error(err);
       window.open(`https://drive.google.com/uc?export=view&id=${fileId}`, '_blank', 'noopener,noreferrer');
-      alert('หากรูปไม่บันทึกลงเครื่องอัตโนมัติ ให้กดค้างที่รูปภาพแล้วเลือก "บันทึกรูปภาพ" ครับ');
     }
   } finally {
     btnElement.innerHTML = originalHTML;
@@ -411,7 +456,7 @@ lightboxBody.addEventListener('touchend', (e) => {
   document.body.appendChild(gate);
 })();
 
-/* ================= ระบบ Admin ในหน้าเดียว (ล็อกด้วยรหัสผ่าน + บันทึกลง Google Sheets) ================= */
+/* ================= ระบบ Admin ในหน้าเดียว ================= */
 const ADMIN_PASSWORD = '071249';
 
 const openAdminBtn = document.getElementById('openAdminBtn');
@@ -431,11 +476,21 @@ const adminResultUrl = document.getElementById('adminResultUrl');
 const copyResultBtn = document.getElementById('copyResultBtn');
 const goResultBtn = document.getElementById('goResultBtn');
 
+const brandMainInput = document.getElementById('brandMainInput');
+const brandSubInput = document.getElementById('brandSubInput');
+const photographerInput = document.getElementById('photographerInput');
+const saveBrandingBtn = document.getElementById('saveBrandingBtn');
+const brandingSavedMsg = document.getElementById('brandingSavedMsg');
+
 if (openAdminBtn) {
   openAdminBtn.addEventListener('click', () => {
     adminModal.classList.remove('hidden');
     adminPassInput.value = '';
     adminPassError.classList.add('hidden');
+    brandingSavedMsg?.classList.add('hidden');
+    if (brandMainInput) brandMainInput.value = localStorage.getItem('gallery_brand_main') || DEFAULT_BRAND_MAIN;
+    if (brandSubInput) brandSubInput.value = localStorage.getItem('gallery_brand_sub') !== null ? localStorage.getItem('gallery_brand_sub') : DEFAULT_BRAND_SUB;
+    if (photographerInput) photographerInput.value = localStorage.getItem('gallery_photographer') || DEFAULT_PHOTOGRAPHER;
     adminPassInput.focus();
   });
 }
@@ -463,6 +518,22 @@ function checkAdminPassword() {
 adminLoginBtn?.addEventListener('click', checkAdminPassword);
 adminPassInput?.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') checkAdminPassword();
+});
+
+saveBrandingBtn?.addEventListener('click', () => {
+  const newMain = brandMainInput.value.trim() || DEFAULT_BRAND_MAIN;
+  const newSub = brandSubInput.value.trim();
+  const newPhotographer = photographerInput.value.trim() || DEFAULT_PHOTOGRAPHER;
+
+  localStorage.setItem('gallery_brand_main', newMain);
+  localStorage.setItem('gallery_brand_sub', newSub);
+  localStorage.setItem('gallery_photographer', newPhotographer);
+
+  applyBranding();
+  if (brandingSavedMsg) {
+    brandingSavedMsg.classList.remove('hidden');
+    setTimeout(() => brandingSavedMsg.classList.add('hidden'), 2500);
+  }
 });
 
 function extractFolderId(input) {
