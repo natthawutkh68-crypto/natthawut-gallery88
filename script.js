@@ -7,7 +7,7 @@ const customTitle = urlParams.get('title') || '';
 
 let allPhotos = [];
 let renderedCount = 0;
-const BATCH_SIZE = 40; // วาดครั้งละ 40 รูป เพื่อให้รองรับ 500+ รูปได้ลื่นๆ ไม่ค้าง
+const BATCH_SIZE = 36; // วาดครั้งละ 36 รูป รองรับ 700+ รูปได้ลื่นบนมือถือ
 let isAppending = false;
 
 let currentLightboxIndex = 0;
@@ -21,12 +21,53 @@ const driveFallbackBtn = document.getElementById('driveFallbackBtn');
 // ตัวตรวจจับการเลื่อนหน้าจอ (Infinite Scroll Sentinel)
 const sentinel = document.createElement('div');
 sentinel.id = 'loadMoreSentinel';
-sentinel.style.cssText = 'width: 100%; height: 60px; display: flex; justify-content: center; align-items: center; color: #7E7175; font-size: 0.88rem;';
+sentinel.style.cssText = 'width: 100%; height: 64px; display: flex; justify-content: center; align-items: center; color: #7E7175; font-size: 0.86rem;';
 
 window.addEventListener('DOMContentLoaded', () => {
   fetchPhotos();
 });
 
+/* ================= ฟังก์ชันเปิดในเบราว์เซอร์อื่น ================= */
+function openInExternalBrowser() {
+  const currentUrl = window.location.href;
+  const ua = navigator.userAgent || '';
+
+  if (/Line/i.test(ua)) {
+    const sep = currentUrl.includes('?') ? '&' : '?';
+    window.location.href = currentUrl + sep + 'openExternalBrowser=1';
+    return;
+  }
+
+  if (/Android/i.test(ua)) {
+    const cleanUrl = currentUrl.replace(/^https?:\/\//, '');
+    window.location.href = `intent://${cleanUrl}#Intent;scheme=https;package=com.android.chrome;end`;
+    return;
+  }
+
+  if (navigator.share) {
+    navigator.share({
+      title: document.title,
+      url: currentUrl
+    }).catch(() => {});
+  } else {
+    copyCurrentPageLink();
+  }
+}
+
+function copyCurrentPageLink() {
+  navigator.clipboard.writeText(window.location.href)
+    .then(() => {
+      alert('คัดลอกลิงก์แล้ว! นำไปวางเปิดใน Safari หรือ Chrome ได้เลยครับ');
+    })
+    .catch(() => {
+      prompt('คัดลอกลิงก์ด้านล่างไปเปิดใน Safari หรือ Chrome:', window.location.href);
+    });
+}
+
+document.getElementById('openExternalBtn')?.addEventListener('click', openInExternalBrowser);
+document.getElementById('copyLinkHeroBtn')?.addEventListener('click', copyCurrentPageLink);
+
+/* ================= ดึงข้อมูลรูปภาพ ================= */
 async function fetchPhotos() {
   try {
     sessionStorage.clear();
@@ -82,10 +123,7 @@ function applyAlbumData(data) {
     return;
   }
 
-  // โหลดชุดแรก 40 รูปทันที
   appendNextBatch();
-
-  // ติดตั้งตัวตรวจจับการเลื่อนหน้าจอเพื่อโหลดชุดถัดไปอัตโนมัติ
   galleryEl.parentNode.appendChild(sentinel);
   setupInfiniteScroll();
 }
@@ -99,7 +137,7 @@ function appendNextBatch() {
 
   for (let i = renderedCount; i < end; i++) {
     const photo = allPhotos[i];
-    const tier1Url = `https://lh3.googleusercontent.com/d/${photo.id}=w500`;
+    const tier1Url = `https://lh3.googleusercontent.com/d/${photo.id}=w450`;
     const tier2Url = `https://drive.google.com/uc?export=view&id=${photo.id}`;
 
     const item = document.createElement('div');
@@ -124,7 +162,7 @@ function appendNextBatch() {
     const btn = document.createElement('button');
     btn.className = 'quick-dl-btn';
     btn.innerHTML = `
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
         <polyline points="7 10 12 15 17 10"></polyline>
         <line x1="12" y1="15" x2="12" y2="3"></line>
@@ -163,7 +201,7 @@ function setupInfiniteScroll() {
     if (entries[0].isIntersecting) {
       appendNextBatch();
     }
-  }, { rootMargin: '600px 0px' });
+  }, { rootMargin: '700px 0px' });
 
   observer.observe(sentinel);
 }
@@ -182,8 +220,24 @@ async function loadFallbackBase64(imgElement, fileId) {
   }
 }
 
+/* ================= ระบบดาวน์โหลด (รองรับ iPhone บันทึกลงแอป Photos) ================= */
+function base64ToBlob(base64Data) {
+  const parts = base64Data.split(';base64,');
+  const contentType = parts[0].split(':')[1] || 'image/jpeg';
+  const raw = window.atob(parts[1]);
+  const rawLength = raw.length;
+  const uInt8Array = new Uint8Array(rawLength);
+  for (let i = 0; i < rawLength; ++i) {
+    uInt8Array[i] = raw.charCodeAt(i);
+  }
+  return new Blob([uInt8Array], { type: contentType });
+}
+
 async function directDownload(fileId, fileName, btnElement) {
   const originalHTML = btnElement.innerHTML;
+  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const safeName = fileName || 'photo.jpg';
+
   btnElement.innerHTML = `<span>กำลังโหลด...</span>`;
   btnElement.disabled = true;
 
@@ -192,18 +246,36 @@ async function directDownload(fileId, fileName, btnElement) {
     const data = await res.json();
 
     if (data.base64) {
+      const blob = base64ToBlob(data.base64);
+      const file = new File([blob], safeName, { type: blob.type || 'image/jpeg' });
+
+      // บน iPhone / iPad เปิด Share Sheet เพื่อให้กด "บันทึกรูปภาพ (Save Image)" เข้าเครื่องได้เลย
+      if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: safeName
+        });
+        return;
+      }
+
+      // บน Android / คอมพิวเตอร์ ดาวน์โหลดตรง
+      const blobUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.href = data.base64;
-      link.download = fileName || 'photo.jpg';
+      link.href = blobUrl;
+      link.download = safeName;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 3000);
     } else {
       alert('ไม่สามารถดาวน์โหลดไฟล์นี้ได้ กรุณาลองกดเปิดผ่านลิงก์ Google Drive สำรองด้านบนครับ');
     }
   } catch (err) {
-    console.error(err);
-    alert('เกิดข้อผิดพลาดในการดาวน์โหลด');
+    if (err.name !== 'AbortError') {
+      console.error(err);
+      window.open(`https://drive.google.com/uc?export=view&id=${fileId}`, '_blank', 'noopener,noreferrer');
+      alert('หากรูปไม่บันทึกลงเครื่องอัตโนมัติ ให้กดค้างที่รูปภาพแล้วเลือก "บันทึกรูปภาพ" ครับ');
+    }
   } finally {
     btnElement.innerHTML = originalHTML;
     btnElement.disabled = false;
@@ -311,7 +383,7 @@ lightboxBody.addEventListener('touchend', (e) => {
   const gate = document.createElement('div');
   gate.style.cssText = `
     position: fixed; inset: 0; z-index: 99999;
-    background: rgba(253, 248, 249, 0.98); backdrop-filter: blur(12px);
+    background: rgba(253, 248, 249, 0.99);
     display: flex; flex-direction: column; justify-content: center; align-items: center;
     padding: 30px; text-align: center; font-family: 'Prompt', sans-serif; color: #2A2426;
   `;
@@ -327,20 +399,20 @@ lightboxBody.addEventListener('touchend', (e) => {
       </div>`;
   } else {
     gate.innerHTML = `
-      <div style="position: absolute; top: 18px; right: 24px; font-size: 2.2rem; color: #C8647D; animation: bounce 1s infinite;">↗️</div>
+      <div style="position: absolute; top: 18px; right: 24px; font-size: 2.2rem; color: #C8647D;">↗️</div>
       <div style="max-width: 340px;">
         <div style="font-size: 3rem; margin-bottom: 12px;">🌸</div>
         <h2 style="font-size: 1.35rem; margin-bottom: 10px; color: #C8647D;">เปิดใน Safari เพื่อดาวน์โหลดรูป</h2>
         <p style="font-size: 0.95rem; color: #2A2426; margin-bottom: 16px; line-height: 1.6;">1. แตะที่ปุ่ม <b>•••</b> มุมขวาบน<br>2. เลือก <b>"เปิดในเบราว์เซอร์"</b> หรือ <b>"Open in Safari"</b></p>
-        ${currentDriveUrl ? `<a href="${currentDriveUrl}" style="display: inline-block; margin-top: 10px; font-size: 0.85rem; color: #C8647D; text-decoration: underline;">หรือเปิดโฟลเดอร์ Google Drive สำรอง</a>` : ''}
-      </div>
-      <style>@keyframes bounce { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(5px, -5px); } }</style>`;
+        <button onclick="openInExternalBrowser()" style="display: inline-block; width: 100%; padding: 12px 20px; background: #2A2426; color: #FFF; border: none; border-radius: 100px; font-size: 0.95rem; font-family: inherit; margin-bottom: 12px; cursor: pointer;">เปิดในเบราว์เซอร์อื่น</button>
+        ${currentDriveUrl ? `<a href="${currentDriveUrl}" style="display: inline-block; margin-top: 6px; font-size: 0.85rem; color: #C8647D; text-decoration: underline;">หรือเปิดโฟลเดอร์ Google Drive สำรอง</a>` : ''}
+      </div>`;
   }
   document.body.appendChild(gate);
 })();
 
 /* ================= ระบบ Admin ในหน้าเดียว (ล็อกด้วยรหัสผ่าน + บันทึกลง Google Sheets) ================= */
-const ADMIN_PASSWORD = '071249'; // <-- รหัสผ่านของคุณ (อย่าลืมตั้งให้ตรงกับ ADMIN_PASS ใน Apps Script)
+const ADMIN_PASSWORD = '071249';
 
 const openAdminBtn = document.getElementById('openAdminBtn');
 const closeAdminBtn = document.getElementById('closeAdminBtn');
@@ -415,7 +487,6 @@ generateLinkBtn?.addEventListener('click', async () => {
 
   const baseUrl = window.location.origin + window.location.pathname;
 
-  // ถ้ามีช่องกรอกชื่อย่อ (Slug) ให้บันทึกลง Google Sheets เพื่อสร้างลิงก์สั้น
   if (slugInput && slugVal) {
     generateLinkBtn.disabled = true;
     generateLinkBtn.innerText = 'กำลังบันทึกลง Google Sheets...';
@@ -442,7 +513,6 @@ generateLinkBtn?.addEventListener('click', async () => {
     return;
   }
 
-  // Fallback กรณีไม่ได้กรอกชื่อย่อลิงก์
   const params = new URLSearchParams();
   params.set('album', folderId);
   if (titleVal) params.set('title', titleVal);
